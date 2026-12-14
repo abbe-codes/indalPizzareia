@@ -229,7 +229,7 @@ test('burger menu uses the requested item order and prices', () => {
     ['Hamburgare 90 g', 110],
     ['Hamburgare 150 g', 125],
     ['Hamburgare 180 g', 150],
-    ['Kycklingburgare 120 g', 120],
+    ['Spicy Kycklingburgare 120 g', 120],
     ['Blacklist-burgare 90 g', 130],
     ['Blacklist-burgare 150 g', 150],
     ['Järde burgare 90 g', 135],
@@ -251,17 +251,13 @@ test('kebab rolls and plates include their requested salad ingredients', () => {
   ]);
   const descriptions = new Map(rows);
 
-  for (const name of ['Kebabrulle', 'Kycklingrulle', 'Falafelrulle']) {
-    assert.match(
-      descriptions.get(name),
-      /isbergssallad, tomat, rödlök, dressing/,
-    );
+  assert.match(descriptions.get('Kebabrulle'), /isbergssallad, tomat, rödlök, vitlökssås/);
+  assert.match(descriptions.get('Kebabtallrik'), /isbergssallad, tomat, gurka, rödlök, vitlökssås/);
+  for (const name of ['Kycklingrulle', 'Falafelrulle']) {
+    assert.match(descriptions.get(name), /isbergssallad, tomat, rödlök, dressing/);
   }
-  for (const name of ['Kebabtallrik', 'Kycklingtallrik', 'Falafeltallrik']) {
-    assert.match(
-      descriptions.get(name),
-      /isbergssallad, tomat, gurka, rödlök, dressing/,
-    );
+  for (const name of ['Kycklingtallrik', 'Falafeltallrik']) {
+    assert.match(descriptions.get(name), /isbergssallad, tomat, gurka, rödlök, dressing/);
   }
   assert.equal(
     descriptions.get('Gyrosrulle'),
@@ -322,6 +318,47 @@ test('grill and pasta items include salad ingredients except pasta dishes', () =
   for (const name of ['Lasagne', 'Pasta Genovese', 'Husets pasta']) {
     assert.doesNotMatch(descriptions.get(name), /isbergssallad|rödlök/);
   }
+});
+
+test('latest menu details use the requested ingredients, prices, and opening hours', () => {
+  const kebab = categories.find(([, id]) => id === 'kebabmeny');
+  const kebabRows = new Map(
+    [...kebab[0].matchAll(/class="item-name">([^<]+)<\/span>[\s\S]*?class="item-description"[^>]*>([\s\S]*?)<\/span/g)]
+      .map(([, name, description]) => [name, description.replace(/\s+/g, ' ').trim()]),
+  );
+
+  assert.equal(
+    kebabRows.get('Kebabpizza Kungen'),
+    'Tomatsås, ost, kebabkött, isbergssallad, rödlök, tomat, fefferoni',
+  );
+  for (const name of ['Kebabpizza', 'Linus Special', 'Kebabpizza Special', 'Kebabpizza Kungen']) {
+    assert.match(kebabRows.get(name), /fefferoni/);
+  }
+  for (const name of ['Kebabrulle', 'Kebabtallrik']) {
+    assert.match(kebabRows.get(name), /vitlökssås/);
+    assert.doesNotMatch(kebabRows.get(name), /dressing/);
+  }
+
+  const grillPasta = categories.find(([, id]) => id === 'grill-pasta');
+  for (const name of ['Grillbiff', 'Lövbiff', 'Schnitzel']) {
+    const row = grillPasta[0].match(new RegExp(`class="item-name">${name}<\/span>[\\s\\S]*?<td>135&nbsp;kr<\/td>`));
+    assert.ok(row, `${name} must cost 135 kr`);
+  }
+
+  const salads = categories.find(([, id]) => id === 'sallader');
+  const saladRows = new Map(
+    [...salads[0].matchAll(/class="item-name">([^<]+)<\/span>[\s\S]*?class="item-description"[^>]*>([\s\S]*?)<\/span/g)]
+      .map(([, name, description]) => [name, description.replace(/\s+/g, ' ').trim()]),
+  );
+  for (const [name, description] of saladRows) {
+    if (name === 'Avocadosallad') assert.doesNotMatch(description, /inbakat bröd/);
+    else assert.match(description, /inbakat bröd/);
+    assert.match(description, /sås/);
+  }
+
+  const openingTimes = [...html.matchAll(/<time datetime="(\d{2}:\d{2})"/g)].map(([, time]) => time);
+  assert.equal(openingTimes.length, 14);
+  assert.deepEqual([...new Set(openingTimes)], ['11:00', '21:00']);
 });
 
 test('menu sections follow the category tab order without the extra menu tab', () => {
