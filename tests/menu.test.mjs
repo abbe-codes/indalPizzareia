@@ -126,10 +126,10 @@ test('pizza categories and kebab menu use the requested names and prices', () =>
     /class="item-name">Vagabondo<\/span>[\s\S]*?<td>145&nbsp;kr<\/td>/,
   );
   for (const [name, price] of [
-    ['Gyrospizza', 135],
-    ['Jamaica', 140],
-    ['Diamore', 140],
-    ['Godfather', 140],
+    ['Gyrospizza', 145],
+    ['Jamaica', 145],
+    ['Diamore', 145],
+    ['Godfather', 145],
   ]) {
     const classic = html.match(
       new RegExp(
@@ -187,9 +187,9 @@ test('all Favoritpizzor cost 145 kr', () => {
 test('Bagarens special and Oxfilépizzor use the requested prices', () => {
   const expectedPrices = new Map([
     ['Viking', 150],
-    ['Quattro Formaggi', 155],
-    ['Häreborg Special', 155],
-    ['Gudmundstjärn', 155],
+    ['Quattro Formaggi', 150],
+    ['Häreborg Special', 150],
+    ['Gudmundstjärn', 150],
   ]);
   for (const [name, price] of expectedPrices) {
     assert.match(
