@@ -82,6 +82,8 @@ test('every pizza subcategory and menu category lists items from lowest to highe
         );
       } else if (id === 'hamburgare') {
         assert.deepEqual(prices, [110, 125, 150, 120, 130, 150, 135, 155]);
+      } else if (id === 'drycker') {
+        assert.deepEqual(prices, [15, 25, 45, 25]);
       } else {
         assert.deepEqual(
           prices,
@@ -99,32 +101,23 @@ test('drinks contain only the three generic drink options', () => {
   const rows = [
     ...drinks[0].matchAll(/<tr>\s*<th scope="row">[\s\S]*?<\/tr>/g),
   ].map(([row]) => row);
-  assert.equal(rows.length, 3);
+  assert.equal(rows.length, 4);
   assert.deepEqual(
     rows.map((row) => row.match(/class="item-name">([^<]+)/)?.[1]),
-    ['Burk', 'Flaska', 'Energidryck'],
+    ['Burk', 'Flaska', 'Flaska 1,5L', 'Energidryck'],
   );
   assert.deepEqual(
     rows.map((row) => Number(row.match(/<td>(\d+)&nbsp;kr<\/td>/)?.[1])),
-    [15, 25, 25],
+    [15, 25, 45, 25],
   );
-  assert.match(html, /href="#drycker">Drycker<span>3<\/span>/);
-  assert.match(drinks[0], /class="category-count">3 drycker<\/span>/);
+  assert.match(html, /href="#drycker">Drycker<span>4<\/span>/);
+  assert.match(drinks[0], /class="category-count">4 drycker<\/span>/);
   assert.doesNotMatch(drinks[0], /Coca-Cola|Fanta|Festis/);
 });
 
-test('pizza categories and chicken menu cleanup use the requested names and prices', () => {
-  const chicken = categories.find(([, id]) => id === 'kycklingmeny');
+test('pizza categories and kebab menu use the requested names and prices', () => {
   const kebab = categories.find(([, id]) => id === 'kebabmeny');
-  assert.ok(chicken, 'The chicken menu category must be present');
-  assert.equal(
-    [...chicken[0].matchAll(/<tr>\s*<th scope="row">[\s\S]*?<\/tr>/g)].length,
-    4,
-  );
-  assert.doesNotMatch(
-    chicken[0],
-    /Pasta Genovese|Kycklingnuggets|Friterad kyckling|Kycklingburgare|Blandsallad|Jamaica|Diamore|Godfather/,
-  );
+  assert.doesNotMatch(html, /id="kycklingmeny"|Kycklingmeny/);
   assert.doesNotMatch(kebab[0], /Gyrospizza|Kebabpizza|Linos Special/);
   assert.match(html, /<h4 class="menu-subheading">Klassiska pizzor<\/h4>/);
   assert.match(
@@ -225,13 +218,62 @@ test('kebab rolls and plates include their requested salad ingredients', () => {
   assert.match(kebab[0], /class="category-count">8 rätter<\/span>/);
 });
 
+test('all salad descriptions include the base salad ingredients', () => {
+  const salads = categories.find(([, id]) => id === 'sallader');
+  assert.ok(salads, 'The salad category must be present');
+  const descriptions = [
+    ...salads[0].matchAll(/class="item-description"\s*>([\s\S]*?)<\/span\s*>/g),
+  ].map(([, description]) => description.replace(/\s+/g, ' ').trim());
+
+  assert.equal(descriptions.length, 11);
+  for (const description of descriptions) {
+    assert.match(description, /^[Ii]sbergssallad, tomat, gurka(?:,|$)/);
+  }
+});
+
+test('hero includes the pizzeria founding year', () => {
+  assert.match(
+    html,
+    /<section class="hero"[\s\S]*?Grundat av Hawry 1998[\s\S]*?<\/section>/,
+  );
+});
+
+test('grill and pasta items include salad ingredients except pasta dishes', () => {
+  const grillPasta = categories.find(([, id]) => id === 'grill-pasta');
+  assert.ok(grillPasta, 'The Grill & pasta category must be present');
+  const rows = [
+    ...grillPasta[0].matchAll(
+      /class="item-name">([^<]+)<\/span>[\s\S]*?(?:class="item-description"[^>]*>([\s\S]*?)<\/span|<\/div>)/g,
+    ),
+  ].map(([, name, description = '']) => [
+    name,
+    description.replace(/\s+/g, ' ').trim(),
+  ]);
+  const descriptions = new Map(rows);
+
+  for (const name of [
+    'Grillbiff',
+    'Lövbiff',
+    'Schnitzel',
+    'Fläskfilé',
+    'Kycklingfilé',
+  ]) {
+    assert.match(
+      descriptions.get(name),
+      /^[Ii]sbergssallad, tomat, gurka, rödlök/,
+    );
+  }
+  for (const name of ['Lasagne', 'Pasta Genovese', 'Husets pasta']) {
+    assert.doesNotMatch(descriptions.get(name), /isbergssallad|rödlök/);
+  }
+});
+
 test('menu sections follow the category tab order without the extra menu tab', () => {
   const sectionOrder = [
     ...html.matchAll(/<section\s+class="menu-category"\s+id="([^"]+)"/g),
   ].map((match) => match[1]);
   assert.deepEqual(sectionOrder, [
     'pizza',
-    'kycklingmeny',
     'kebabmeny',
     'sallader',
     'grill-pasta',
