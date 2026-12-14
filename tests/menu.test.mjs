@@ -69,21 +69,21 @@ test('every pizza subcategory and menu category lists items from lowest to highe
         const names = rows.map(
           ([row]) => row.match(/class="item-name">([^<]+)/)?.[1],
         );
-        assert.deepEqual(names.slice(-4), [
-          'Jamaica',
-          'Livaspecial',
-          'Diamore',
-          'Godfather',
-        ]);
+        assert.deepEqual(names.slice(-3), ['Jamaica', 'Diamore', 'Godfather']);
         assert.deepEqual(
-          prices.slice(0, -4),
-          [...prices.slice(0, -4)].sort((a, b) => a - b),
+          prices.slice(0, -3),
+          [...prices.slice(0, -3)].sort((a, b) => a - b),
           id,
         );
       } else if (id === 'hamburgare') {
         assert.deepEqual(prices, [110, 125, 150, 120, 130, 150, 135, 155]);
       } else if (id === 'drycker') {
         assert.deepEqual(prices, [15, 25, 45, 25]);
+      } else if (id === 'kebabmeny') {
+        assert.deepEqual(
+          prices,
+          [145, 145, 155, 155, 130, 130, 130, 130, 130, 130, 130, 130],
+        );
       } else {
         assert.deepEqual(
           prices,
@@ -118,20 +118,16 @@ test('drinks contain only the three generic drink options', () => {
 test('pizza categories and kebab menu use the requested names and prices', () => {
   const kebab = categories.find(([, id]) => id === 'kebabmeny');
   assert.doesNotMatch(html, /id="kycklingmeny"|Kycklingmeny/);
-  assert.doesNotMatch(kebab[0], /Gyrospizza|Kebabpizza|Linos Special/);
+  assert.match(kebab[0], /class="category-count">12 rätter<\/span>/);
+  assert.doesNotMatch(html, /Livaspecial/);
   assert.match(html, /<h4 class="menu-subheading">Klassiska pizzor<\/h4>/);
   assert.match(
     html,
-    /class="item-name">Vagabondo<\/span>[\s\S]*?<td>140&nbsp;kr<\/td>/,
+    /class="item-name">Vagabondo<\/span>[\s\S]*?<td>145&nbsp;kr<\/td>/,
   );
   for (const [name, price] of [
     ['Gyrospizza', 135],
-    ['Kebabpizza', 140],
-    ['Kebabpizza Special', 150],
-    ['Kebabpizza Kungen', 150],
-    ['Linos Special', 145],
     ['Jamaica', 140],
-    ['Livaspecial', 145],
     ['Diamore', 140],
     ['Godfather', 140],
   ]) {
@@ -141,6 +137,22 @@ test('pizza categories and kebab menu use the requested names and prices', () =>
       ),
     );
     assert.ok(classic, `${name} must be in Klassiska pizzor at ${price} kr`);
+  }
+  for (const [name, price] of [
+    ['Kebabpizza', 145],
+    ['Linus Special', 145],
+    ['Kebabpizza Special', 155],
+    ['Kebabpizza Kungen', 155],
+  ]) {
+    const kebabItem = kebab[0].match(
+      new RegExp(
+        `class="item-name">${name}<\/span>[\\s\\S]*?<td>${price}&nbsp;kr<\/td>`,
+      ),
+    );
+    assert.ok(
+      kebabItem,
+      `${name} must be at the top of Kebabmeny at ${price} kr`,
+    );
   }
   assert.ok(html.includes('id="barnmeny"'));
   assert.ok(html.includes('<h3 id="barnmeny-title">Barnmeny</h3>'));
@@ -158,6 +170,50 @@ test('pizza descriptions include the base ingredients exactly once', () => {
     assert.match(description, /^Tomatsås, ost(?:,|$)/);
     assert.equal((description.match(/Tomatsås, ost/g) ?? []).length, 1);
   }
+});
+
+test('all Favoritpizzor cost 145 kr', () => {
+  const favorites = html.match(
+    /<h4 class="menu-subheading">Favoritpizzor<\/h4>[\s\S]*?<\/table>/,
+  );
+  assert.ok(favorites, 'Favoritpizzor must be present');
+  const prices = [...favorites[0].matchAll(/<td>(\d+)&nbsp;kr<\/td>/g)].map(
+    ([, price]) => Number(price),
+  );
+  assert.equal(prices.length, 12);
+  assert.deepEqual(prices, Array(12).fill(145));
+});
+
+test('Bagarens special and Oxfilépizzor use the requested prices', () => {
+  const expectedPrices = new Map([
+    ['Viking', 150],
+    ['Quattro Formaggi', 155],
+    ['Häreborg Special', 155],
+    ['Gudmundstjärn', 155],
+  ]);
+  for (const [name, price] of expectedPrices) {
+    assert.match(
+      html,
+      new RegExp(`class="item-name">${name}<\/span>[\\s\\S]*?<td>${price}&nbsp;kr<\/td>`),
+    );
+  }
+  assert.match(
+    html,
+    /class="item-name">Viking<\/span>[\s\S]*?Tomatsås, ost, Ölkorv, salami, bacon, fefferoni,\s*pepperoni korv, tomater/,
+  );
+  const oxfilé = html.match(
+    /<h4 class="menu-subheading">Oxfilépizzor<\/h4>[\s\S]*?<\/table>/,
+  );
+  assert.ok(oxfilé, 'Oxfilépizzor must be present');
+  assert.match(
+    oxfilé[0],
+    /class="item-name">Ambulans<\/span>[\s\S]*?<td>155&nbsp;kr<\/td>/,
+  );
+  const bagarens = html.match(
+    /<h4 class="menu-subheading">Bagarens special<\/h4>[\s\S]*?<\/table>/,
+  );
+  assert.ok(bagarens, 'Bagarens special must be present');
+  assert.doesNotMatch(bagarens[0], /Ambulans/);
 });
 
 test('burger menu uses the requested item order and prices', () => {
@@ -215,7 +271,7 @@ test('kebab rolls and plates include their requested salad ingredients', () => {
     descriptions.get('Gyrostallrik'),
     'Pommes, gyros, isbergssallad, tomat, gurka, rödlök, dressing',
   );
-  assert.match(kebab[0], /class="category-count">8 rätter<\/span>/);
+  assert.match(kebab[0], /class="category-count">12 rätter<\/span>/);
 });
 
 test('all salad descriptions include the base salad ingredients', () => {
